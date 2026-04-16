@@ -1,0 +1,40 @@
+# FreightSentinel Frontend Overview
+
+This document summarizes the current architecture and components of your React/Vite frontend dashboard (`freightsentinel-ui`), designed to fulfill the "Wow Factor" for your hackathon pitch.
+
+## 🛠️ Tech Stack Found:
+- **Framework:** React 19 + Vite (for ultra-fast Hot Module Replacement building).
+- **Styling:** TailwindCSS + Framer Motion (for dynamic UI animations).
+- **3D Visualization:** Three.js + React-Three-Fiber (driving the interactive `Globe.jsx`).
+- **Charts/Meters:** Recharts & React-Circular-Progressbar.
+
+## 📁 Key File Structure & Architecture
+
+The frontend is orchestrated primarily through `src/App.jsx` which pulls together multiple standalone widgets:
+
+### 🧠 The AI Agent Components
+1. **`AgentTracePanel.jsx` / `Agent.Trace.jsx`**
+   - **What it does:** This is your primary "ReAct AI War Room" visualizer. It connects directly to your backend's Server-Sent Events (SSE) stream (`/api/v1/analyze/123/stream`) and literally prints out the AI's internal thoughts and tool calls (like checking weather or ports) in real-time as an animated terminal block.
+   
+2. **`RecommendationPanel.jsx`**
+   - **What it does:** Once the AI finishes thinking, this panel populates with actionable logistics mitigations (e.g., "Reroute to Salalah", "Request Priority Berthing").
+
+### 📊 The Predictive Risk Components
+3. **`RiskMeter.jsx`**
+   - **What it does:** A sleek circular gauge that dynamically animates from 0-100 indicating the XGBoost composite timeline risk for the selected shipment.
+
+4. **`SimulationPanel.jsx`**
+   - **What it does:** This provides the "What-If" sliders (like adjusting Port Queue depth manually). It allows judges to drag a slider and watch the `RiskMeter` recalculate on the fly!
+
+5. **`AnalyticsChart.jsx`**
+   - **What it does:** Visualizes the ML prediction SHAP factors or historical lane delays using Recharts.
+
+### 🌐 Core Operational UI
+6. **`Globe.jsx`**
+   - **What it does:** A 3D WebGL rendered globe to visually track the shipment routes (like MAERSK SENTOSA heading to Jebel Ali).
+   
+7. **`ShipmentTable.jsx`**
+   - **What it does:** The standard logistics grid showing all tracked shipments that you can click into to trigger an analysis.
+
+## 🚀 How it ties everything securely:
+The frontend was previously mocked, but based on recent code edits, components like `AgentTracePanel` and `RecommendationPanel` are now physically wired to `http://localhost:8000/api/v1/analyze/`. This means during your pitch, when you click "Analyze", it is truly pinging the FastAPI backend, the Celery async worker runs your OpenAI generation, and streams the live data physically back to your react widgets!

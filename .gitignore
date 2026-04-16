@@ -1,0 +1,13 @@
+# Local environment variables
+.env
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+venv/
+
+# Node
+node_modules/
+build/
+dist/

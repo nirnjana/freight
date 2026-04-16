@@ -1,0 +1,140 @@
+
+
+services:
+  # 1. PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: freight_postgres
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: adminpassword
+      POSTGRES_DB: freight_db
+    ports:
+      - "5432:5432"
+    mem_limit: 256m
+    networks:
+      - freight_network
+
+  # 2. Redis Message Broker
+  redis:
+    image: redis:7-alpine
+    container_name: freight_redis
+    ports:
+      - "6379:6379"
+    mem_limit: 128m
+    networks:
+      - freight_network
+
+  # 3. FastAPI Backend
+  api:
+    build:
+      context: ./backend
+    container_name: freight_api
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://admin:adminpassword@postgres/freight_db
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - JWT_SECRET=super-secret-key-123
+      - ENCRYPTION_KEY=uO6nQ4Y1oRyL4pG1c1O5a7C-BcVr_K12hM-B2s7t6pI=
+      - OPENAI_API_KEY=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
+    networks:
+      - freight_network
+    logging:
+      driver: "json-file"
+
+  # 4. Async Worker 1 (Atomic Parallelization Demo)
+  worker-1:
+    build:
+      context: ./backend
+    container_name: freight_worker_1
+    command: celery -A app.worker.celery_app worker --loglevel=info
+    depends_on:
+      - redis
+      - postgres
+    environment:
+      - DATABASE_URL=postgresql://admin:adminpassword@postgres/freight_db
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - OPENAI_API_KEY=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
+    mem_limit: 256m
+    networks:
+      - freight_network
+    logging:
+      driver: "json-file"
+
+  # 5. Async Worker 2 
+  worker-2:
+    build:
+      context: ./backend
+    container_name: freight_worker_2
+    command: celery -A app.worker.celery_app worker --loglevel=info
+    depends_on:
+      - redis
+      - postgres
+    environment:
+      - DATABASE_URL=postgresql://admin:adminpassword@postgres/freight_db
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - OPENAI_API_KEY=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
+    mem_limit: 256m
+    networks:
+      - freight_network
+    logging:
+      driver: "json-file"
+
+  # 6. Frontend
+  frontend:
+    build:
+      context: ./freightsentinel-ui
+      # Assuming you add a basic Dockerfile in UI, or map volume and run node image
+      dockerfile: Dockerfile
+    container_name: freight_frontend
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:8000
+    networks:
+      - freight_network
+
+  # 7. Grafana (Observability Dashboard)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: freight_grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    mem_limit: 200m
+    networks:
+      - freight_network
+
+  # 8. Loki (Log Aggregation)
+  loki:
+    image: grafana/loki:latest
+    container_name: freight_loki
+    command: -config.file=/etc/loki/local-config.yaml
+    ports:
+      - "3100:3100"
+    mem_limit: 200m
+    networks:
+      - freight_network
+
+  # 9. Promtail (Log Collector)
+  promtail:
+    image: grafana/promtail:latest
+    container_name: freight_promtail
+    volumes:
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ./promtail-config.yml:/etc/promtail/config.yml:ro
+    command: -config.file=/etc/promtail/config.yml
+    mem_limit: 128m
+    networks:
+      - freight_network
+
+networks:
+  freight_network:
+    driver: bridge

@@ -1,0 +1,100 @@
+# FreightSentinel - Project Status Report
+
+## ✅ WHAT HAS BEEN DONE SO FAR
+
+1. **Backend Infrastructure & Dockerization**:
+   - Fixed `docker-compose.yml` to include the correct DB, Redis, API, Workers, and Observability stack (Loki/Grafana).
+   - Ensured atomic, idempotent Celery task processing via `redis` queue lock in `tasks.py`.
+
+2. **Maintainability & Clean Project Structure (MVC)**:
+   - Configured Singleton PostgreSQL Database connection (`app/db/database.py`).
+   - Implemented strict MVC structure for business logic:
+     - **Models**: `app/db/models.py`
+     - **Controllers**: `app/controllers/shipment_controller.py`
+     - **Views/Routers**: `app/api/shipments.py` & `app/api/schemas.py`
+   - Built a comprehensive `README.md` defining project architecture and execution instructions.
+
+3. **Platform Security**:
+   - Pydantic response models (`schemas.py`) properly negate/mask Personally Identifiable Information (PII) like email and full name from the frontend API.
+   - Core DB attributes are encrypted in transit.
+   - JWT integration and initial mock endpoints for OTP MFA / OAuth.
+
+4. **Observability**:
+   - Added `python-json-logger` for structured JSON logging.
+   - Intercepted global 500 errors so they format into clean, Loki-parsable JSON payloads tagged with `correlation_id` injection from Middleware.
+
+5. **Local Deployment**:
+   - Prepared Kubernetes (`minikube`) YAML files (`postgres.yaml`, `redis.yaml`, `api.yaml`, `worker.yaml`) to show readiness for EKS/GKE deployment and win extra hackathon points.
+   - Configured `OPENAI_API_KEY` across all compose and k8s environments.
+
+6. **Agent Intelligence**:
+   - Integrated the provided OpenAI `sk-proj...` API key directly into the Celery async worker. 
+   - The worker now dynamically prompts GPT-3.5 internally using SHAP values (simulated ML inputs) to produce a realistic English "Risk Brief Narrative" for the mock response.
+
+---
+
+## 🚧 WHAT MORE IS NEEDED FOR THE PROJECT
+
+If you want to fully complete the features listed in your original hackathon PRD, here are the remaining milestones:
+
+1. **The ReAct Agent's External Data Tools**:
+   Currently, the background task only generates an LLM summary. The detailed "thought loop" with physical tool calls isn't written. We need to implement:
+   - `weather_tool` (e.g. OpenWeather API)
+   - `port_tool` (e.g. MarineTraffic mock)
+   - `news_tool` (e.g. NewsAPI)
+   - *These need to actually execute and return data inside the agent loop.*
+
+2. **Server-Sent Events (SSE) Streaming API**:
+   The PRD requires a `GET /api/v1/analyze/{shipment_id}/stream` endpoint to stream the agent's thought process (THOUGHT/ACTION/OBSERVATION) live back to the frontend.
+
+3. **Synthetic Data Generator**:
+   The PRD indicates a `data/generate_shipments.py` script to generate 50,000 historical records to mock the "Historical lane Post-Mortem Mode" and XGBoost tabular lookups.
+
+4. **The Frontend (React Dashboard)**:
+   - Build out the React components in `freightsentinel-ui`.
+   - Incorporate the Live SSE streaming trace UI.
+   - Add the "Simulation Mode (What-IF)" sliders (drag ETA slider, watch score drop).
+   - Show the Ring Gauge + Badge for Risk Score.
+
+5. **Advanced API endpoints**:
+   - Endpoint for "Mitigation & Recommendations" (e.g. Diverting to Port of Salalah).
+
+---
+
+## 📂 FOLDER AND FILE STRUCTURE
+
+Here is a brief breakdown of what exists currently in the workspace:
+
+📁 **backend/** 
+  Contains the FastAPI and Celery worker applications.
+  - `Dockerfile` - Instructions to build the backend Docker image.
+  - `requirements.txt` - Python dependencies (FastAPI, Redis, Celery, openAI, etc).
+  - 📁 **app/** 
+    - `main.py` - FastAPI entrypoint, sets up middleware, routers, and logging.
+    - 📁 **api/** - REST Routers (Views)
+      - `auth.py` - JWT authentication, mock OTP, OAuth mock.
+      - `shipments.py` - API endpoints for `/api/v1/shipments`.
+      - `schemas.py` - Pydantic models mapping requests and stripping PII responses.
+    - 📁 **controllers/** - Business Logic
+      - `shipment_controller.py` - Orchestrates Celery background tasks and Database saves.
+    - 📁 **core/** 
+      - `logging.py` - Configures custom JSON formatting for Loki.
+    - 📁 **db/** - Database Persistence
+      - `database.py` - Singleton Postgres connection pool.
+      - `models.py` - SQLAlchemy schemas (`User`, `Shipment`, `RiskEvent`) incorporating PII column encryption.
+    - 📁 **worker/** - State execution
+      - `celery_app.py` - Defines Celery instance and Redis broker hooks.
+      - `tasks.py` - Where background tasks like `process_shipment_risk` (which calls OpenAI) live.
+
+📁 **freightsentinel-ui/** 
+  The Frontend UI workspace (React/Vite setup). It contains standard React configuration files, but the application logic and routing there are yet to be fully built per the hackathon scope.
+
+📁 **k8s/**
+  Contains minikube-ready Kubernetes deployment manifests.
+  - `api.yaml`, `worker.yaml`, `postgres.yaml`, `redis.yaml` - Ready-to-apply resource definitions.
+
+📄 **Root level files:**
+  - `docker-compose.yml` - Defines the entire local stack (Postgres, Redis, Backend, Workers, Frontend, Loki, Promtail, Grafana).
+  - `promtail-config.yml` - Configurations to scrape Docker logs and send them to Loki.
+  - `README.md` - High-level project context and runbook instructions.
+  - `project_status.txt` - This file.

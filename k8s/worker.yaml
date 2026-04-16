@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-deployment
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+        - name: worker
+          image: freight-api:latest
+          imagePullPolicy: Never
+          command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info"]
+          env:
+            - name: DATABASE_URL
+              value: postgresql://admin:adminpassword@postgres-service/freight_db
+            - name: CELERY_BROKER_URL
+              value: redis://redis-service:6379/0
+            - name: OPENAI_API_KEY
+              value: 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
+          resources:
+            limits:
+              memory: "512Mi"

@@ -1,0 +1,1 @@
+# FreightSentinel Backend - Worker Module

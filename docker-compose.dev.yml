@@ -1,0 +1,93 @@
+services:
+  # 1. PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: freight_postgres
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: adminpassword
+      POSTGRES_DB: freight_db
+    ports:
+      - "5432:5432"
+    mem_limit: 256m
+    networks:
+      - freight_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # 2. Redis Message Broker
+  redis:
+    image: redis:7-alpine
+    container_name: freight_redis
+    ports:
+      - "6379:6379"
+    mem_limit: 128m
+    networks:
+      - freight_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # 3. FastAPI Backend (CORE)
+  api:
+    build:
+      context: ./backend
+    container_name: freight_api
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://admin:adminpassword@postgres/freight_db
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - JWT_SECRET=super-secret-key-123
+      - ENCRYPTION_KEY=uO6nQ4Y1oRyL4pG1c1O5a7C-BcVr_K12hM-B2s7t6pI=
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENWEATHER_API_KEY=${OPENWEATHER_API_KEY}
+      - NEWSDATA_API_KEY=${NEWSDATA_API_KEY}
+    networks:
+      - freight_network
+    logging:
+      driver: "json-file"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # 4. Async Worker 1
+  worker-1:
+    build:
+      context: ./backend
+    container_name: freight_worker_1
+    command: celery -A app.worker.celery_app worker --loglevel=info
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgresql://admin:adminpassword@postgres/freight_db
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENWEATHER_API_KEY=${OPENWEATHER_API_KEY}
+      - NEWSDATA_API_KEY=${NEWSDATA_API_KEY}
+    mem_limit: 256m
+    networks:
+      - freight_network
+    logging:
+      driver: "json-file"
+
+networks:
+  freight_network:
+    driver: bridge
